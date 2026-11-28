@@ -1,0 +1,66 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum TransactionType {
+  TRANSFER_OUT
+  TRANSFER_IN
+}
+
+enum TransactionStatus {
+  COMPLETED
+}
+
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  email     String   @unique
+  createdAt DateTime @default(now())
+  wallets   Wallet[]
+}
+
+model Wallet {
+  id           String              @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String              @db.ObjectId
+  currency     String              @default("NGN")
+  balanceMinor BigInt              @default(0)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions WalletTransaction[]
+
+  @@unique([userId, currency])
+  @@index([userId])
+}
+
+model WalletTransaction {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  walletId          String            @db.ObjectId
+  transferReference String
+  type              TransactionType
+  status            TransactionStatus @default(COMPLETED)
+  amountMinor       BigInt
+  currency          String
+  description       String?
+  createdAt         DateTime          @default(now())
+  wallet            Wallet            @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt])
+  @@index([transferReference])
+}
+
+model IdempotencyRecord {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String
+  key         String
+  requestHash String
+  response    Json
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([createdAt])
+}
